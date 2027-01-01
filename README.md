@@ -6,7 +6,7 @@ It is designed as a portfolio and research tool, not as an independently certifi
 
 ## Public links
 
-- GitHub repository: added after repository publication
+- GitHub repository: https://github.com/Sumukhi90/nexus-lab
 - Live application: not publicly deployed yet
 
 ## Why NEXUS LAB
