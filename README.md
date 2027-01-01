@@ -144,7 +144,12 @@ Frontend:
 npm ci
 npm run build
 npm audit --omit=dev
+npm run test:e2e
 ```
+
+The Playwright suite starts disposable backend/frontend servers and verifies desktop/mobile authentication, Arena, Agent Studio, Experiments, Safety, benchmark import/export and logout/login persistence.
+
+![NEXUS LAB release interface](docs/screenshots/nexus-lab-release.png)
 
 ## Provider behavior
 
@@ -183,6 +188,8 @@ Do not commit `.env`, database files, virtual environments, session secrets, API
 - [Learning guide](/C:/Users/HP/Downloads/nexus-lab/nexus-lab/docs/LEARNING_GUIDE.md)
 - [Deployment guide](/C:/Users/HP/Downloads/nexus-lab/nexus-lab/docs/DEPLOYMENT.md)
 - [Deployment report](/C:/Users/HP/Downloads/nexus-lab/nexus-lab/docs/DEPLOYMENT_REPORT.md)
+- [Functional QA report](/C:/Users/HP/Downloads/nexus-lab/nexus-lab/docs/FUNCTIONAL_QA_REPORT.md)
+- [Security audit](/C:/Users/HP/Downloads/nexus-lab/nexus-lab/docs/SECURITY_AUDIT.md)
 
 ## License
 

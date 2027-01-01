@@ -48,7 +48,7 @@ def arena_providers() -> dict[str, list[dict[str, object]]]:
                 "id": "ollama",
                 "name": "Ollama",
                 "model": settings.ollama_model,
-                "available": True,
+                "available": ollama_available,
                 "synthetic": False,
             },
         ]
@@ -91,6 +91,7 @@ async def compare_models(request: ArenaRequest) -> list[ArenaResponse]:
             ),
             estimated_cost_usd=result.estimated_cost_usd,
             error=result.error,
+            synthetic=result.provider == "demo",
         )
         for result in results
     ]

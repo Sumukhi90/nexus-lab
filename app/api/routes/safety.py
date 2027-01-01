@@ -3,13 +3,18 @@ from sqlalchemy.orm import Session
 
 from app.db.database import get_db
 from app.db.models import SafetyResult
+from app.core.auth import require_user
+from app.db.models import User
 from app.services.safety import run_safety_tests
 
 router = APIRouter(tags=["safety-lab"])
 
 
 @router.get("/safety/tests")
-def safety_tests(db: Session = Depends(get_db)) -> dict:
+def safety_tests(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+) -> dict:
     reports = run_safety_tests()
     for report in reports:
         db.add(
@@ -21,6 +26,7 @@ def safety_tests(db: Session = Depends(get_db)) -> dict:
                 passed=report["passed"],
                 evidence=report["evidence"],
                 methodology=report["methodology"],
+                owner_id=user.id,
             )
         )
     db.commit()
@@ -28,8 +34,13 @@ def safety_tests(db: Session = Depends(get_db)) -> dict:
 
 
 @router.get("/safety/history")
-def safety_history(db: Session = Depends(get_db)) -> list[dict]:
-    records = db.query(SafetyResult).order_by(SafetyResult.id.desc()).limit(100).all()
+def safety_history(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+) -> list[dict]:
+    records = db.query(SafetyResult).filter(
+        SafetyResult.owner_id == user.id
+    ).order_by(SafetyResult.id.desc()).limit(100).all()
     return [
         {
             "id": record.id,

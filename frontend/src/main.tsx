@@ -11,6 +11,7 @@ type ArenaResult = {
   token_usage?: { input?: number; output?: number; total?: number } | null;
   estimated_cost_usd?: number | null;
   error?: string | null;
+  synthetic?: boolean;
 };
 type Page = "Overview" | "Model Arena" | "Agent Studio" | "Benchmarks" | "Safety Lab" | "Experiments";
 
@@ -83,6 +84,8 @@ function App() {
   async function logout() {
     await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" });
     setUser(null);
+    setAuthMode("login");
+    setAuthOpen(false);
   }
 
   useEffect(() => {
@@ -92,7 +95,8 @@ function App() {
 
   async function loadDashboard() {
     try {
-      const response = await fetch(`${API}/dashboard`);
+      const response = await fetch(`${API}/dashboard`, { credentials: "include" });
+      if (response.status === 401) { setAuthOpen(true); setDashboard(null); return; }
       setDashboard(await response.json());
     } catch {
       setError("Could not load dashboard data.");
@@ -170,8 +174,11 @@ function App() {
   async function runSafety() {
     setLoading(true);
     try {
-      const response = await fetch(`${API}/safety/tests`);
+      const response = await fetch(`${API}/safety/tests`, { credentials: "include" });
+      if (response.status === 401) { setAuthOpen(true); return; }
       setSafetyResult(await response.json());
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Safety evaluation failed.");
     } finally {
       setLoading(false);
     }
@@ -189,12 +196,14 @@ function App() {
 
   async function createExperiment() {
     if (!experimentName.trim()) return;
-    await fetch(`${API}/experiments`, {
+    const response = await fetch(`${API}/experiments`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify({ name: experimentName, seed: 42 }),
     });
+    if (response.status === 401) { setAuthOpen(true); return; }
+    if (!response.ok) { setError("Could not create the experiment."); return; }
     setExperimentName("");
     loadExperiments();
   }
@@ -266,9 +275,9 @@ function App() {
             <section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
               <p className="kicker">NEXUS ACCOUNT</p>
               <h2 id="auth-title">{authMode === "login" ? "Sign in to continue" : "Create researcher account"}</h2>
-              {authMode === "register" && <><label>Display name</label><input className="text-input" value={authName} onChange={(event) => setAuthName(event.target.value)} /></>}
-              <label>Email</label><input className="text-input" type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} />
-              <label>Password</label><input className="text-input" type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} />
+              {authMode === "register" && <><label htmlFor="auth-name">Display name</label><input id="auth-name" aria-label="Display name" className="text-input" value={authName} onChange={(event) => setAuthName(event.target.value)} /></>}
+              <label htmlFor="auth-email">Email</label><input id="auth-email" aria-label="Email" className="text-input" type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} />
+              <label htmlFor="auth-password">Password</label><input id="auth-password" aria-label="Password" className="text-input" type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} />
               {authError && <div className="error-banner">{authError}</div>}
               <button className="run-button" disabled={!authEmail || !authPassword || (authMode === "register" && (!authName || authPassword.length < 12))} onClick={submitAuth}>{authMode === "login" ? "Sign in" : "Create account"}<span>→</span></button>
               <button className="auth-switch" onClick={() => setAuthMode(authMode === "login" ? "register" : "login")}>{authMode === "login" ? "Create a new account" : "Use an existing account"}</button>
@@ -302,7 +311,7 @@ function App() {
                 <article className="response-card" key={result.provider}>
                   <div className="response-heading"><div><span className="provider-dot" /><strong>{result.provider}</strong><small>{result.model}</small></div><span className={result.error ? "status error" : "status"}>{result.error ? "ERROR" : "COMPLETE"}</span></div>
                   {result.error ? <div className="error-banner">{result.error}</div> : <pre>{result.output}</pre>}
-                  <div className="metrics"><div><span>LATENCY</span><strong>{result.latency_ms.toFixed(0)} ms</strong></div><div><span>TOKENS</span><strong>{result.token_usage?.total ?? "Unavailable"}</strong></div><div><span>COST</span><strong>{result.estimated_cost_usd == null ? "Unavailable" : `$${result.estimated_cost_usd.toFixed(4)}`}</strong></div></div>
+                  <div className="metrics"><div><span>LATENCY</span><strong>{result.latency_ms.toFixed(0)} ms</strong></div><div><span>TOKENS</span><strong>{result.token_usage?.total ?? "Unavailable"}</strong></div><div><span>COST</span><strong>{result.synthetic ? "Synthetic / $0.0000" : result.estimated_cost_usd == null ? "Unavailable" : `$${result.estimated_cost_usd.toFixed(4)}`}</strong></div></div>
                 </article>
               ))}
             </div>
@@ -322,7 +331,7 @@ function App() {
 
         {page === "Agent Studio" && (
           <section className="module-layout">
-            <article className="panel composer"><p className="kicker">LANGGRAPH WORKFLOW</p><h2>Four-stage verification run</h2><label>Task</label><textarea value={agentPrompt} onChange={(event) => setAgentPrompt(event.target.value)} placeholder="Enter a research or execution task..." /><label className="toggle-row"><input type="checkbox" checked={verification} onChange={(event) => setVerification(event.target.checked)} /> Enable verification node</label><button className="run-button" disabled={!agentPrompt.trim() || loading} onClick={runAgent}>{loading ? "Executing..." : "Run workflow"}<span>→</span></button></article>
+            <article className="panel composer"><p className="kicker">LANGGRAPH WORKFLOW</p><h2>Four-stage verification run</h2><label htmlFor="agent-task">Task</label><textarea id="agent-task" aria-label="Task" value={agentPrompt} onChange={(event) => setAgentPrompt(event.target.value)} placeholder="Enter a research or execution task..." /><label className="toggle-row"><input type="checkbox" checked={verification} onChange={(event) => setVerification(event.target.checked)} /> Enable verification node</label><button className="run-button" disabled={!agentPrompt.trim() || loading} onClick={runAgent}>{loading ? "Executing..." : "Run workflow"}<span>→</span></button></article>
             <article className="panel workflow-panel">{agentResult ? <><p className="kicker">EXECUTION TRACE</p><h2>{agentResult.status}</h2><div className="workflow-nodes">{agentResult.trace?.nodes?.map((node: any) => <div key={node.node} className={`workflow-node ${node.status}`}><strong>{node.node}</strong><span>{node.status}</span><small>{node.detail}</small></div>)}</div><pre>{agentResult.final_output}</pre><div className="metrics"><div><span>VERIFICATION</span><strong>{agentResult.verification?.passed === null ? "Skipped" : String(agentResult.verification?.passed)}</strong></div></div></> : <div className="empty-inline">Run a workflow to inspect its node-level trace.</div>}</article>
           </section>
         )}
@@ -336,7 +345,7 @@ function App() {
         )}
 
         {page === "Experiments" && (
-          <section className="module-layout"><article className="panel composer"><p className="kicker">EXPERIMENT MANAGER</p><h2>Create experiment</h2><label>Name</label><input className="text-input" value={experimentName} onChange={(event) => setExperimentName(event.target.value)} placeholder="Baseline comparison" /><button className="run-button" disabled={!experimentName.trim()} onClick={createExperiment}>Create experiment<span>→</span></button><button className="secondary-button" onClick={runAblation} disabled={loading}>Run verification ablation</button></article><article className="panel table-panel"><p className="kicker">PERSISTED HISTORY</p><h2>Experiments</h2>{experiments.length ? <table><thead><tr><th>Name</th><th>Dataset</th><th>Seed</th><th>Runs</th></tr></thead><tbody>{experiments.map((item) => <tr key={item.id}><td>{item.name}</td><td>{item.dataset_version}</td><td>{item.seed ?? "Not set"}</td><td>{item.run_count}</td></tr>)}</tbody></table> : <div className="empty-inline">No experiments stored.</div>}{ablation && <div className="ablation-result"><p className="kicker">DEMO ABLATION</p><h2>Verification on vs off</h2><div className="ablation-grid"><div><strong>Verification enabled</strong><p>{ablation.with_verification.verification.method}</p></div><div><strong>Verification disabled</strong><p>{ablation.without_verification.verification.method}</p></div></div><small>{ablation.limitations}</small></div>}</article></section>
+          <section className="module-layout"><article className="panel composer"><p className="kicker">EXPERIMENT MANAGER</p><h2>Create experiment</h2><label htmlFor="experiment-name">Name</label><input id="experiment-name" aria-label="Name" className="text-input" value={experimentName} onChange={(event) => setExperimentName(event.target.value)} placeholder="Baseline comparison" /><button className="run-button" disabled={!experimentName.trim()} onClick={createExperiment}>Create experiment<span>→</span></button><button className="secondary-button" onClick={runAblation} disabled={loading}>Run verification ablation</button></article><article className="panel table-panel"><p className="kicker">PERSISTED HISTORY</p><h2>Experiments</h2>{experiments.length ? <table><thead><tr><th>Name</th><th>Dataset</th><th>Seed</th><th>Runs</th></tr></thead><tbody>{experiments.map((item) => <tr key={item.id}><td>{item.name}</td><td>{item.dataset_version}</td><td>{item.seed ?? "Not set"}</td><td>{item.run_count}</td></tr>)}</tbody></table> : <div className="empty-inline">No experiments stored.</div>}{ablation && <div className="ablation-result"><p className="kicker">DEMO ABLATION</p><h2>Verification on vs off</h2><div className="ablation-grid"><div><strong>Verification enabled</strong><p>{ablation.with_verification.verification.method}</p></div><div><strong>Verification disabled</strong><p>{ablation.without_verification.verification.method}</p></div></div><small>{ablation.limitations}</small></div>}</article></section>
         )}
       </main>
     </div>

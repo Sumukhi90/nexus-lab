@@ -163,3 +163,38 @@ def test_register_login_and_logout() -> None:
     logged_out = isolated.post("/api/v1/auth/logout")
     assert logged_out.status_code == 200
     assert isolated.get("/api/v1/auth/me").status_code == 401
+
+
+def test_dashboard_requires_authentication() -> None:
+    isolated = TestClient(app)
+
+    assert isolated.get("/api/v1/dashboard").status_code == 401
+
+
+def test_safety_history_requires_authentication() -> None:
+    isolated = TestClient(app)
+
+    assert isolated.get("/api/v1/safety/history").status_code == 401
+
+
+def test_cross_origin_mutation_is_rejected() -> None:
+    isolated = TestClient(app)
+
+    response = isolated.post(
+        "/api/v1/auth/login",
+        headers={"Origin": "https://untrusted.example"},
+        json={"email": "none@example.com", "password": "unrelated-password"},
+    )
+
+    assert response.status_code == 403
+
+
+def test_benchmark_import_rejects_invalid_json() -> None:
+    register_test_user("import@example.com")
+
+    response = client.post(
+        "/api/v1/benchmarks/import",
+        files={"file": ("broken.json", b"{not-json", "application/json")},
+    )
+
+    assert response.status_code == 422

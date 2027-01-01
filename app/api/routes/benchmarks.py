@@ -10,6 +10,7 @@ from app.core.auth import require_user
 from app.db.models import User
 
 from app.services.evaluation import exact_match, token_overlap
+from app.core.config import get_settings
 
 router = APIRouter(tags=["benchmarks"])
 DATASET_PATH = Path(__file__).resolve().parents[3] / "datasets" / "example_benchmark.jsonl"
@@ -87,15 +88,27 @@ async def import_benchmark(
             detail="Supported benchmark formats are JSON, JSONL, and CSV.",
         )
 
-    content = (await file.read()).decode("utf-8")
+    content_bytes = await file.read()
+    if len(content_bytes) > get_settings().max_request_body_bytes:
+        raise HTTPException(status_code=413, detail="The uploaded dataset exceeds the configured size limit.")
+    try:
+        content = content_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=422, detail="The uploaded file must be UTF-8 text.")
     cases: list[dict] = []
-    if suffix == ".csv":
-        cases = [dict(row) for row in csv.DictReader(io.StringIO(content))]
-    elif suffix == ".jsonl":
-        cases = [json.loads(line) for line in content.splitlines() if line.strip()]
-    else:
-        parsed = json.loads(content)
-        cases = parsed if isinstance(parsed, list) else parsed.get("cases", [])
+    try:
+        if suffix == ".csv":
+            cases = [dict(row) for row in csv.DictReader(io.StringIO(content))]
+        elif suffix == ".jsonl":
+            cases = [json.loads(line) for line in content.splitlines() if line.strip()]
+        else:
+            parsed = json.loads(content)
+            cases = parsed if isinstance(parsed, list) else parsed.get("cases", [])
+    except json.JSONDecodeError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=f"The uploaded file is not valid JSON: {exc.msg}",
+        )
 
     if not cases:
         raise HTTPException(status_code=422, detail="The uploaded dataset has no cases.")

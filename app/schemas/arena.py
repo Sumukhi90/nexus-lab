@@ -24,6 +24,7 @@ class ArenaResponse(BaseModel):
     token_usage: TokenUsage | None = None
     estimated_cost_usd: float | None = None
     error: str | None = None
+    synthetic: bool = False
 
 
 class SavedArenaComparison(BaseModel):

@@ -16,6 +16,7 @@ from app.api.routes.safety import router as safety_router
 from app.core.config import get_settings
 from app.db.database import init_db
 from app.core.middleware import SecurityHeadersMiddleware
+from app.core.middleware import OriginValidationMiddleware
 from app.core.rate_limit import RateLimitMiddleware
 from app.core.request_limit import RequestSizeMiddleware
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
@@ -53,6 +54,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     application.add_middleware(SecurityHeadersMiddleware)
+    application.add_middleware(OriginValidationMiddleware)
     application.add_middleware(RequestSizeMiddleware)
     application.add_middleware(RateLimitMiddleware)
     application.include_router(health_router, prefix="/api/v1")

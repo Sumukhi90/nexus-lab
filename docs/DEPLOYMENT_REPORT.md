@@ -6,6 +6,16 @@ Public deployment was not completed in this repository session because no public
 
 Repository: https://github.com/Sumukhi90/nexus-lab
 
+Release verification:
+
+- Backend: 24 pytest tests passed.
+- Frontend: production build passed.
+- Browser: 2 desktop/mobile Playwright journeys passed.
+- Migration: clean SQLite migration reached 20270102_auth (head).
+- Frontend audit: 0 vulnerabilities.
+- Docker: unavailable and therefore not executed.
+- Public deployment: not activated.
+
 ## Recommended architecture
 
 ```text
