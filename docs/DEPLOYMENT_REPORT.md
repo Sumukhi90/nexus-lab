@@ -4,6 +4,8 @@
 
 Public deployment was not completed in this repository session because no public hosting account or provider project was authorized. Docker, Render, Supabase and Vercel configuration is prepared, but no live URL is claimed.
 
+Repository: https://github.com/Sumukhi90/nexus-lab
+
 ## Recommended architecture
 
 ```text
